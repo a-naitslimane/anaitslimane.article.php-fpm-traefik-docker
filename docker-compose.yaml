@@ -1,0 +1,41 @@
+version: '3.9'
+
+networks:
+  my-external-network:
+    external: true
+  my-internal-network:
+    external: false
+
+services:
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    volumes:
+      # Mount the application source code into the Nginx container.
+      - ./public:/var/www/html
+      # Mount the custom Nginx configuration file.
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - my-external-network
+      - my-internal-network
+    depends_on:
+      - php-fpm
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.nginx.entrypoints=websecure"
+      - "traefik.http.routers.nginx.rule=Host(`${DOMAIN_NAME}`) && PathPrefix(`/`)"
+      - "traefik.http.routers.nginx.tls=true"
+      - "traefik.docker.network=my-external-network"
+      - "traefik.backend=php-fpm"
+
+  php-fpm:
+    image: php:8.3-fpm-alpine
+    container_name: php-fpm
+    volumes:
+      # Mount the application source code into the PHP-FPM container.
+      - ./public:/var/www/html
+    networks:
+      - my-internal-network
+    # Explicitly tell Traefik to ignore this service.
+    labels:
+      - "traefik.enable=false"
